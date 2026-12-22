@@ -93,6 +93,16 @@ def test_tensor_from_torch(test_tensor):
     assert torch.equal(tensor.as_torch(), test_tensor["data_torch"])
 
 
+@pytest.mark.skipif(not HAS_TORCH, reason="Torch not installed")
+def test_tensor_from_torch_view():
+    base = torch.arange(40, dtype=torch.float32)
+    view = base[10:].view(3, 10)
+    tensor = Tensor.from_torch(view)
+    assert tensor.dims == [3, 10]
+    assert tensor.to_bytes() == view.numpy().tobytes()
+    assert torch.equal(tensor.as_torch(), view)
+
+
 def test_torch(test_tensor, test_model):
     session = Session()
 
@@ -203,3 +213,20 @@ def test_torch_from_torch(test_tensor, test_model):
     assert out_tensors[0].to_bytes() == in_tensors[0].to_bytes()
     assert out_tensors[0].as_numpy().all() == in_tensors[0].as_numpy().all()
     assert torch.equal(out_tensors[0].as_torch(), in_tensors[0].as_torch())
+
+
+@pytest.mark.skipif(not HAS_TORCH, reason="Torch not installed")
+def test_torch_from_torch_view(test_tensor, test_model):
+    session = Session()
+
+    model = Resource(test_model, ResourceType.MODEL)
+    model.register(session)
+
+    session.torch_model_load(model)
+
+    data = torch.cat([torch.zeros(5), test_tensor["data_torch"]])
+    in_tensors = [Tensor.from_torch(data[5:])]
+
+    out_tensors = session.torch_model_run(model, in_tensors)
+    assert out_tensors[0].dims == test_tensor["dims"]
+    assert out_tensors[0].to_bytes() == test_tensor["data_bytes"]

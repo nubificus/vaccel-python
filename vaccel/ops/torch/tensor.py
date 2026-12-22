@@ -554,9 +554,11 @@ class Tensor(CType):
         inst._data = data.contiguous().cpu()
         inst._data_type = TensorTypeMapper.type_from_torch(inst._data.dtype)
         inst._c_obj_ptr = ffi.NULL
-        data_ptr_int = inst._data.untyped_storage().data_ptr()
+        # A view starts at an offset into its storage and may cover only part of
+        # it; pass the view's own data and size.
+        data_ptr_int = inst._data.data_ptr()
         data_ptr = ffi.cast("void *", data_ptr_int)
-        data_size = inst._data.untyped_storage().nbytes()
+        data_size = inst._data.numel() * inst._data.element_size()
         inst._c_data = CBytes.from_c_obj(data_ptr, data_size)
         inst._c_obj_data = inst._c_data._c_ptr
         super().__init__(inst)
